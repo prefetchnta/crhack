@@ -19,8 +19,8 @@
 
 #include "hash.h"
 #include "safe.h"
+#include "fmtint.h"
 #include "strlib.h"
-#include "fmtz/fmtint.h"
 
 /*****************************************************************************/
 /*                               插件功能封装                                */

@@ -20,7 +20,6 @@
 #ifndef __CR_GFX3_H__
 #define __CR_GFX3_H__
 
-#include "gfx2.h"
 #include "fileio.h"
 
 /*****************************************************************************/
@@ -413,9 +412,10 @@ CR_API void_t   meshml_free (const sMESHML *msh);
 /*****************************************************************************/
 /*                              Direct3D8 API                                */
 /*****************************************************************************/
-#if     defined(_CR_USE_D3D8_) && (_CR_CC_VER_ < 1900) && \
-        defined(_CR_OS_WIN32_)
+#if     defined(_CR_USE_D3D8_) && \
+        defined(_CR_OS_WIN32_) && (_CR_CC_VER_ < 1900)
 
+#include "gfx2.h"
 #include "gfx3/d3d8api.h"
 #include "gfx3/d3d8api.inl"
 
@@ -424,6 +424,7 @@ CR_API void_t   meshml_free (const sMESHML *msh);
 /*****************************************************************************/
 #elif   defined(_CR_USE_D3D9_)
 
+#include "gfx2.h"
 #include "gfx3/d3d9api.h"
 #include "gfx3/d3d9api.inl"
 

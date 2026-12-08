@@ -21,6 +21,7 @@
 #include "safe.h"
 #include "datlib.h"
 #include "fileio.h"
+#include "memlib.h"
 #include "strlib.h"
 #include "util/totcfg.h"
 

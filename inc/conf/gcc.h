@@ -311,7 +311,8 @@
 
     /* 编译器紧凑结构修饰 */
     #define CR_TYPEDEF  typedef
-    #if defined(_CR_CC_MINGW_)
+    #if defined(_CR_CC_MINGW_) || \
+        defined(_CR_CC_CLANG_)
         #define CR_PACKED
         #undef  _CR_NO_PRAGMA_PACK_
     #else

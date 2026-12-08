@@ -17,6 +17,7 @@
 /*  =======================================================================  */
 /*****************************************************************************/
 
+#include "memlib.h"
 #include "msclib.h"
 #include "phylib.h"
 
@@ -96,17 +97,15 @@ covariance (
     /* 计算协方差 */
     num = (fpxx_t)count;
     for (idx = 0; idx < count; idx++)
-        exy += x[idx] * y[idx];
+        exy += (x[idx] - ex) * (y[idx] - ey);
     exy /= num;
-    exy -= ex * ey;
 
     /* 计算相关系数 */
     if (pxy != NULL) {
-        sdx *= sdy;
-        if (sdx <= CR_ABITX)
+        if (sdx <= 0 || sdy <= 0)
             *pxy = 0;
         else
-            *pxy = exy / XSQRT(sdx);
+            *pxy = exy / XSQRT(sdx * sdy);
     }
     return (exy);
 }
@@ -142,17 +141,18 @@ sim_euclidean (
     )
 {
     uint_t  idx;
-    fpxx_t  tmp, dlt2 = 0, sum2 = 0;
+    fpxx_t  delta, dlt2 = 0;
+    fpxx_t  sx2 = 0, sy2 = 0;
 
     for (idx = 0; idx < num; idx++) {
-        tmp  = x[idx];
-        sum2 += tmp * tmp;
-        tmp -= y[idx];
-        dlt2 += tmp * tmp;
+        sx2 += x[idx] * x[idx];
+        sy2 += y[idx] * y[idx];
+        delta = x[idx] - y[idx];
+        dlt2 += delta * delta;
     }
-    if (sum2 <= CR_ABITX)
-        return ((dlt2 <= CR_ABITX) ? 1 : 0);
-    return (1 - XSQRT(dlt2 / sum2));
+    if (sx2 <= 0 && sy2 <= 0)
+        return (1);
+    return (1 - XSQRT(dlt2) / (XSQRT(sx2) + XSQRT(sy2)));
 }
 
 /*
@@ -175,10 +175,10 @@ sim_cosine (
         dv1 += x[idx] * x[idx];
         dv2 += y[idx] * y[idx];
     }
+    if (dv1 <= 0 && dv2 <= 0)
+        return (1);
     dv1 = XSQRT(dv1 * dv2);
-    if (dv1 <= CR_ABITX)
-        return ((XABS(mul) <= CR_ABITX) ? 1 : 0);
-    return (mul / dv1);
+    return ((dv1 <= 0) ? 0 : mul / dv1);
 }
 
 /*
@@ -191,23 +191,27 @@ sim_jaccard (
   __CR_IN__ const fpxx_t*   x,
   __CR_IN__ uint_t          nx,
   __CR_IN__ const fpxx_t*   y,
-  __CR_IN__ uint_t          ny
+  __CR_IN__ uint_t          ny,
+  __CR_IN__ fpxx_t          dlt
     )
 {
-    uint_t  ii, jj;
-    sint_t  uu = 0, nn = nx + ny;
+    uint_t  ii, jj, uu;
+
+    /* 参数过滤 */
+    if (ny == 0)
+        return ((nx == 0) ? 1 : 0);
+    uu = 0;
 
     /* 传入的必须为集合
        即数组内的元素不能重复 */
     for (ii = 0; ii < nx; ii++)
     for (jj = 0; jj < ny; jj++) {
-        if (XABS(x[ii] - y[jj]) <= CR_ABITX) {
+        if (XABS(x[ii] - y[jj]) <= dlt) {
             uu++;
-            nn--;
             break;
         }
     }
-    return ((fpxx_t)uu / nn);
+    return ((fpxx_t)uu / (fpxx_t)(nx + ny - uu));
 }
 
 /*
@@ -292,6 +296,8 @@ distance_minkowski (
     uint_t  idx;
     fpxx_t  dlt, sum = 0;
 
+    if (p < 1)
+        return (CR_PHY_INV);
     for (idx = 0; idx < count; idx++) {
         dlt = XABS(x[idx] - y[idx]);
         sum += XPOW(dlt, p);
@@ -347,6 +353,25 @@ distance_hamming_bit (
   __CR_IN__ uint_t          count
     )
 {
+    uint_t  idx, nn = 0;
+
+    for (idx = 0; idx < count; idx++)
+        nn += count_bits08(x[idx] ^ y[idx]);
+    return (nn);
+}
+
+/*
+=======================================
+    汉明重量差 (二进制位, 非度量)
+=======================================
+*/
+CR_API uint_t
+distance_popcount (
+  __CR_IN__ const byte_t*   x,
+  __CR_IN__ const byte_t*   y,
+  __CR_IN__ uint_t          count
+    )
+{
     uint_t  idx, aa = 0, bb = 0;
 
     for (idx = 0; idx < count; idx++) {
@@ -366,15 +391,16 @@ distance_jaccard (
   __CR_IN__ const fpxx_t*   x,
   __CR_IN__ uint_t          nx,
   __CR_IN__ const fpxx_t*   y,
-  __CR_IN__ uint_t          ny
+  __CR_IN__ uint_t          ny,
+  __CR_IN__ fpxx_t          dlt
     )
 {
-    return (1 - sim_jaccard(x, nx, y, ny));
+    return (1 - sim_jaccard(x, nx, y, ny, dlt));
 }
 
 /*
 =======================================
-    马哈拉诺比斯距离 (单点)
+    马哈拉诺比斯距离
 =======================================
 */
 CR_API fpxx_t
@@ -386,19 +412,21 @@ distance_mahalanobis_arr (
     )
 {
     uint_t  idx;
-    fpxx_t  sum;
+    fpxx_t  dlt, sum;
 
-    if (sdy <= CR_ABITX)
+    if (sdy <= 0)
         return (CR_PHY_INV);
     sum = 0;
-    for (idx = 0; idx < nx; idx++)
-        sum += XABS(x[idx] - ey);
-    return (sum / sdy);
+    for (idx = 0; idx < nx; idx++) {
+        dlt = x[idx] - ey;
+        sum += dlt * dlt;
+    }
+    return (XSQRT(sum) / sdy);
 }
 
 /*
 =======================================
-    马哈拉诺比斯距离 (单点)
+    马哈拉诺比斯距离
 =======================================
 */
 CR_API fpxx_t
@@ -417,6 +445,111 @@ distance_mahalanobis_lst (
 
 /*
 =======================================
+    马哈拉诺比斯计算准备
+=======================================
+*/
+CR_API void_t
+distance_mahalanobis_prep (
+  __CR_OT__ fpxx_t*         resid,
+  __CR_IN__ const fpxx_t*   meas,
+  __CR_IN__ const fpxx_t*   base,
+  __CR_IN__ uint_t          times,
+  __CR_IN__ uint_t          count
+    )
+{
+    uint_t  ii, jj;
+
+    /* 多次重复测量, 逐点减基准 */
+    for (ii = 0; ii < times; ii++)
+    for (jj = 0; jj < count; jj++)
+        resid[ii * count + jj] = meas[ii * count + jj] - base[jj];
+}
+
+/*
+=======================================
+    马哈拉诺比斯距离计算标定
+=======================================
+*/
+CR_API fpxx_t*
+distance_mahalanobis_calib (
+  __CR_IN__ const fpxx_t*   resid,
+  __CR_IN__ uint_t          times,
+  __CR_IN__ uint_t          count,
+  __CR_IN__ fpxx_t          delta,
+  __CR_OT__ fpxx_t*         mean,
+  __CR_OT__ fpxx_t*         covm
+    )
+{
+    fpxx_t  ss, di, *mu, *ll;
+    uint_t  ii, jj, kk, cnts2;
+
+    if (times <= count)
+        return (NULL);
+    cnts2 = count * count;
+    mu = mem_talloc(count, fpxx_t);
+    ll = mem_talloc(cnts2, fpxx_t);
+    if (mu == NULL || ll == NULL) {
+        TRY_FREE(mu);
+        TRY_FREE(ll);
+        return (NULL);
+    }
+
+    /* ① 列均值: 诊断量 */
+    mem_zero(mu, count * sizeof(fpxx_t));
+    for (ii = 0; ii < times; ii++)
+    for (jj = 0; jj < count; jj++)
+        mu[jj] += resid[ii * count + jj];
+    for (ii = 0; ii < count; ii++)
+        mu[ii] /= (fpxx_t)times;
+
+    /* 显著非 0 → 先修零点/基准 */
+    if (mean != NULL)
+        mem_cpy(mean, mu, count * sizeof(fpxx_t));
+
+    /* ② 协方差 Σ: 中心化 + 有偏 / times */
+    mem_zero(ll, cnts2 * sizeof(fpxx_t));
+    for (kk = 0; kk < times; kk++)
+    for (ii = 0; ii < count; ii++) {
+        di = resid[kk * count + ii] - mu[ii];
+        for (jj = 0; jj <= ii; jj++)
+            ll[ii * count + jj] += di * (resid[kk * count + jj] - mu[jj]);
+    }
+    for (ii = 0; ii < count; ii++) {
+        for (jj = 0; jj <= ii; jj++) {
+            ll[ii * count + jj] /= (fpxx_t)times;
+            ll[jj * count + ii] = ll[ii * count + jj];
+        }
+    }
+    /* 协方差矩阵, 仅作诊断/自检 */
+    if (covm != NULL)
+        mem_cpy(covm, ll, cnts2 * sizeof(fpxx_t));
+    mem_free(mu);
+
+    /* ③ Cholesky 原地覆盖下三角 (上三角残留不再被读) */
+    for (ii = 0; ii < count; ii++) {
+        for (jj = 0; jj <= ii; jj++) {
+            ss = ll[ii * count + jj];
+            for (kk = 0; kk < jj; kk++)
+                ss -= ll[ii * count + kk] * ll[jj * count + kk];
+            if (ii == jj)
+            {
+                /* Σ 非正定 */
+                if (ss <= delta) {
+                    mem_free(ll);
+                    return (NULL);
+                }
+                ll[ii * count + ii] = XSQRT(ss);
+            }
+            else {
+                ll[ii * count + jj] = ss / ll[jj * count + jj];
+            }
+        }
+    }
+    return (ll);
+}
+
+/*
+=======================================
     马哈拉诺比斯距离的平方
 =======================================
 */
@@ -424,21 +557,32 @@ CR_API fpxx_t
 distance_mahalanobis_xy2 (
   __CR_IN__ const fpxx_t*   x,
   __CR_IN__ const fpxx_t*   y,
-  __CR_IN__ uint_t          count
+  __CR_IN__ uint_t          count,
+  __CR_IN__ const fpxx_t*   chol,
+  __CR_IO__ fpxx_t*         dists
     )
 {
-    uint_t  idx;
-    fpxx_t  exy, dlt, sum;
+    uint_t  ii, jj;
+    fpxx_t  ss, d2;
+    fpxx_t* zz = dists;
 
-    exy = covariance(x, y, count, NULL);
-    if (XABS(exy) <= CR_ABITX)
-        return (CR_PHY_INV);
-    sum = 0;
-    for (idx = 0; idx < count; idx++) {
-        dlt = x[idx] - y[idx];
-        sum += dlt * dlt;
+    if (zz == NULL) {
+        zz = mem_talloc(count, fpxx_t);
+        if (zz == NULL)
+            return (CR_PHY_INV);
     }
-    return (sum / exy);
+    for (ii = 0; ii < count; ii++) {
+        ss = x[ii] - y[ii];
+        for (jj = 0; jj < ii; jj++)
+            ss -= chol[ii * count + jj] * zz[jj];
+        zz[ii] = ss / chol[ii * count + ii];
+    }
+    d2 = 0;
+    for (ii = 0; ii < count; ii++)
+        d2 += zz[ii] * zz[ii];
+    if (dists == NULL)
+        mem_free(zz);
+    return (d2);
 }
 
 /*
@@ -493,7 +637,7 @@ distance_dtw (
 
     /* 生成回溯路径 */
     if (path != NULL && count != NULL) {
-        road = mem_talloc(nx + ny, uint_t);
+        road = mem_talloc((nx + ny) * 2, uint_t);
         if (road == NULL) {
             mem_free(d0);
             return (CR_PHY_INV);
@@ -558,7 +702,7 @@ distance_dtw (
 
 /*
 =======================================
-    归一化概率分布
+    归一化概率分布 (非负向量)
 =======================================
 */
 CR_API void_t
@@ -590,13 +734,13 @@ divergence_unique (
 
 /*
 =======================================
-    KL 散度计算
+    KL 散度计算 (p||q)
 =======================================
 */
 CR_API fpxx_t
 divergence_kl (
-  __CR_IN__ const fpxx_t*   p,
-  __CR_IN__ const fpxx_t*   q,
+  __CR_IN__ const fpxx_t*   p,      /* 归一化后 */
+  __CR_IN__ const fpxx_t*   q,      /* 归一化后 */
   __CR_IN__ uint_t          count
     )
 {
@@ -604,8 +748,11 @@ divergence_kl (
     fpxx_t  sum = 0;
 
     for (idx = 0; idx < count; idx++) {
-        if (p[idx] <= 0 || q[idx] <= 0)
+        if (p[idx] <= 0 || q[idx] <= 0) {
+            if (p[idx] > 0)
+                return (CR_LARGX);
             continue;
+        }
         sum += p[idx] * XLOGE(p[idx] / q[idx]);
     }
     return (sum);

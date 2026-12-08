@@ -17,10 +17,12 @@
 /*  =======================================================================  */
 /*****************************************************************************/
 
+#include "memlib.h"
 #include "phylib.h"
 
 #ifndef _CR_NO_STDC_
     #include <math.h>
+    #include <float.h>
 #endif
 
 /*
@@ -375,81 +377,6 @@ matrix2_vmul (
 }
 
 /*
----------------------------------------
-    矩阵拉普拉斯降阶
----------------------------------------
-*/
-static sMATRIX2*
-laplace_expansion (
-  __CR_OT__ fpxx_t*         v,
-  __CR_IN__ const sMATRIX2* m,
-  __CR_IN__ uint_t          y,
-  __CR_IN__ uint_t          x
-    )
-{
-    sMATRIX2    bb;
-    sMATRIX2*   rr;
-    /* --------- */
-    uint_t  ii, jj;
-    uint_t  oi, oj;
-    uint_t  nn = m->cols;
-
-    bb.rows = bb.cols = nn - 1;
-    if (matrix2_new(&bb) == NULL)
-        return (NULL);
-
-    for (ii = 0; ii < nn; ii++)
-    for (jj = 0; jj < nn; jj++) {
-        oi = ii;
-        oj = jj;
-        if (ii != y && jj != x) {
-            if (ii > y) ii--;
-            if (jj > x) jj--;
-            bb.vals[ii * bb.cols + jj] = m->vals[oi * nn + oj];
-            ii = oi;
-            jj = oj;
-        }
-    }
-    rr = matrix2_det(v, &bb);
-    matrix2_del(&bb);
-    return (rr);
-}
-
-/*
-=======================================
-    矩阵行列式
-=======================================
-*/
-CR_API sMATRIX2*
-matrix2_det (
-  __CR_OT__ fpxx_t*         v,
-  __CR_IN__ const sMATRIX2* m
-    )
-{
-    uint_t  ii, nn;
-    fpxx_t  sum, tmp, sig;
-
-    if (m->cols != m->rows)
-        return (NULL);
-
-    if ((nn = m->cols) == 1) {
-        *v = m->vals[0];
-        return ((sMATRIX2*)m);
-    }
-
-    sum = 0;
-    sig = 1;
-    for (ii = 0; ii < nn; ii++) {
-        if (laplace_expansion(&tmp, m, ii, 0) == NULL)
-            return (NULL);
-        sum += sig * m->vals[ii * nn] * tmp;
-        sig *= -1;
-    }
-    *v = sum;
-    return ((sMATRIX2*)m);
-}
-
-/*
 =======================================
     矩阵比较
 =======================================
@@ -539,19 +466,76 @@ mat2_row_shear (
 
 /*
 =======================================
+    矩阵行列式
+=======================================
+*/
+CR_API sMATRIX2*
+matrix2_det (
+  __CR_OT__ fpxx_t*         v,
+  __CR_IN__ const sMATRIX2* m,
+  __CR_IN__ fpxx_t          dlt
+    )
+{
+    sMATRIX2    bb;
+    /* --------- */
+    fpxx_t  det, piv, tmp;
+    uint_t  ii, jj, kk, nn, best;
+
+    if (m->cols != m->rows)
+        return (NULL);
+
+    bb.vals = NULL;
+    if (matrix2_cpy(&bb, m) == NULL)
+        return (NULL);
+
+    det = 1;
+    nn = m->cols;
+    for (ii = 0; ii < nn; ii++) {
+        best = ii;
+        for (jj = ii + 1; jj < nn; jj++) {
+            if (XABS(bb.vals[jj * nn + ii]) >
+                XABS(bb.vals[best * nn + ii]))
+                best = jj;
+        }
+        if (best != ii) {
+            mat2_row_swap(&bb, ii, best);
+            det = -det;
+        }
+        piv = bb.vals[ii * nn + ii];
+        if (XABS(piv) <= dlt) {
+            det = 0;
+            break;
+        }
+        det *= piv;
+        for (jj = ii + 1; jj < nn; jj++) {
+            tmp = bb.vals[jj * nn + ii] / piv;
+            for (kk = ii + 1; kk < nn; kk++)
+                bb.vals[jj * nn + kk] -= tmp * bb.vals[ii * nn + kk];
+            bb.vals[jj * nn + ii] = 0;
+        }
+    }
+    matrix2_del(&bb);
+    *v = det;
+    return ((sMATRIX2*)m);
+}
+
+/*
+=======================================
     矩阵求逆
 =======================================
 */
 CR_API sMATRIX2*
 matrix2_inv (
   __CR_OT__ sMATRIX2*       dm,
-  __CR_IN__ const sMATRIX2* sm
+  __CR_IN__ const sMATRIX2* sm,
+  __CR_IN__ fpxx_t          dlt
     )
 {
     sMATRIX2    bb;
     /* --------- */
     fpxx_t  sc, sh;
-    uint_t  ii, jj, rr;
+    bool_t  is_free;
+    uint_t  ii, jj, rr, best;
 
     if (sm->cols != sm->rows)
         return (NULL);
@@ -564,34 +548,34 @@ matrix2_inv (
         dm->cols = sm->rows;
         dm->rows = sm->rows;
         dm = matrix2_new(dm);
-        if (dm == NULL) {
-            matrix2_del(&bb);
-            return (NULL);
-        }
+        if (dm == NULL)
+            goto _failure;
+        is_free = TRUE;
     }
     else {
         if (dm->cols != sm->rows ||
-            dm->rows != sm->rows) {
-            matrix2_del(&bb);
-            return (NULL);
-        }
+            dm->rows != sm->rows)
+            goto _failure;
+        is_free = FALSE;
     }
 
     matrix2_dlg(dm, 1);
     for (ii = 0; ii < bb.cols; ii++) {
-        if (XABS(bb.vals[ii * bb.cols + ii]) <= CR_ABITX) {
-            for (rr = ii + 1; rr < bb.cols; rr++) {
-                if (XABS(bb.vals[rr * bb.cols + ii]) > CR_ABITX)
-                    break;
-            }
-            if (rr == bb.cols) {
-                matrix2_del(&bb);
-                return (NULL);
-            }
-            mat2_row_swap(&bb, ii, rr);
-            mat2_row_swap( dm, ii, rr);
+        best = ii;
+        for (rr = ii + 1; rr < bb.cols; rr++) {
+            if (XABS(bb.vals[rr * bb.cols + ii]) >
+                XABS(bb.vals[best * bb.cols + ii]))
+                best = rr;
         }
-
+        if (best != ii) {
+            mat2_row_swap(&bb, ii, best);
+            mat2_row_swap( dm, ii, best);
+        }
+        if (XABS(bb.vals[ii * bb.cols + ii]) <= dlt) {
+            if (is_free)
+                matrix2_del(dm);
+            goto _failure;
+        }
         sc = 1 / bb.vals[ii * bb.cols + ii];
         mat2_row_scale(&bb, ii, sc);
         mat2_row_scale( dm, ii, sc);
@@ -605,6 +589,10 @@ matrix2_inv (
     }
     matrix2_del(&bb);
     return (dm);
+
+_failure:
+    matrix2_del(&bb);
+    return (NULL);
 }
 
 /*
@@ -667,6 +655,31 @@ matrix2_norm_lm (
         if (big < sum) big = sum;
     }
     return (big);
+}
+
+/*
+=======================================
+    求矩阵计算的容差值
+=======================================
+*/
+CR_API fpxx_t
+matrix2_tolerance (
+  __CR_IN__ fpxx_t          rel,
+  __CR_IN__ const sMATRIX2* mat
+   )
+{
+    if (rel <= 0) {
+#if defined(_CR_USE_FP32_)
+        rel = FLT_EPSILON;
+#else
+        rel = DBL_EPSILON;
+#endif
+        if (mat != NULL)
+            rel *= (fpxx_t)mat->cols;
+    }
+    if (mat != NULL)
+        rel *= matrix2_norm_lm(mat);
+    return (rel);
 }
 
 /*****************************************************************************/

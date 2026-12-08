@@ -17,6 +17,7 @@
 /*  =======================================================================  */
 /*****************************************************************************/
 
+#include "memlib.h"
 #include "phylib.h"
 
 /*
@@ -142,7 +143,7 @@ xfiltfilt (
     mat2.cols = nfact;
     mat2.rows = nfact;
     mat2.vals = NULL;
-    mm = matrix2_inv(&mat2, &mat1);
+    mm = matrix2_inv(&mat2, &mat1, matrix2_tolerance(0, &mat1));
     if (mat2.vals == NULL)
         goto _failure5;
     if (mm == NULL) {

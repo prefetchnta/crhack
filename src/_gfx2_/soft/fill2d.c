@@ -19,6 +19,7 @@
 
 #include "blit.h"
 #include "datlib.h"
+#include "memlib.h"
 
 /* 内部结构 */
 typedef struct

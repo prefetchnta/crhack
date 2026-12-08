@@ -20,7 +20,7 @@
 #ifndef __CR_DATLIB_H__
 #define __CR_DATLIB_H__
 
-#include "memlib.h"
+#include "defs.h"
 
 /*****************************************************************************/
 /*                                可生长数组                                 */

@@ -34,7 +34,7 @@ gauss_rnd_init (
   __CR_OT__ sGAUSS_RND* grnd
     )
 {
-    grnd->S = 0;
+    grnd->S = grnd->mul = 0;
     grnd->M = 1 / (fpxx_t)rand_get_max();
     grnd->V1 = grnd->V2 = 0;
     grnd->phase = 0;
@@ -60,12 +60,13 @@ gauss_rnd_get (
             grnd->V2 = 2 * U2 - 1;
             grnd->S = grnd->V1 * grnd->V1 + grnd->V2 * grnd->V2;
         }
-        while (grnd->S >= 1 || XABS(grnd->S) <= CR_ABITX);
+        while (grnd->S >= 1 || grnd->S <= 0);
 
-        X = grnd->V1 * XSQRT(-2 * XLOGE(grnd->S) / grnd->S);
+        grnd->mul = XSQRT(-2 * XLOGE(grnd->S) / grnd->S);
+        X = grnd->V1 * grnd->mul;
     }
     else {
-        X = grnd->V2 * XSQRT(-2 * XLOGE(grnd->S) / grnd->S);
+        X = grnd->V2 * grnd->mul;
     }
     grnd->phase = 1 - grnd->phase;
     return (X);

@@ -19,9 +19,9 @@
 
 #define _CR_USE_PIXELCVT_
 #include "img2d.h"
+#include "d3dfmt.h"
 #include "memlib.h"
 #include "pixels.h"
-#include "_fmtz_/d3dfmt.h"
 
 /*
 =======================================

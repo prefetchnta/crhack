@@ -136,7 +136,7 @@ set_app_mode (
   __CR_IN__ bool_t  full
     )
 {
-    int param = (full) ? SW_HIDE : SW_SHOW;
+    int param = full ? SW_HIDE : SW_SHOW;
 
 #if defined(_CR_OS_WINCE_)
     if (!EnumWindows(window_enum, (LPARAM)param))

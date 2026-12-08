@@ -680,7 +680,7 @@ CR_API void_t   error_set (int32u file, uint_t line, int32u l3rd,
 
 /* 架构优化定义 */
 #ifndef _CR_ARCH8_
-    #include "arch.h"
+    #include "port/arch.h"
 #endif
 
 /* 对象标识类型 */

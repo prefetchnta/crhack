@@ -56,7 +56,7 @@ timer_new (void_t)
     }
     else {
         timer->high = TRUE;
-        timer->freq = (fp32_t)(count / 1000);
+        timer->freq = (fp32_t)count / 1000;
     }
     timer->base64 = 0;
     timer->base32 = 0;

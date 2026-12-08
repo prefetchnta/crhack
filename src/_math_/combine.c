@@ -106,14 +106,15 @@ make_setI (
 CR_API uint_t
 make_setF (
   __CR_IO__ fpxx_t* array,
-  __CR_IN__ uint_t  count
+  __CR_IN__ uint_t  count,
+  __CR_IN__ fpxx_t  delta
     )
 {
     uint_t  ii, jj, kk;
 
     for (ii = 0; ii < count - 1; ii++) {
         for (jj = ii + 1; jj < count; jj++) {
-            if (XABS(array[ii] - array[jj]) <= CR_ABITX) {
+            if (XABS(array[ii] - array[jj]) <= delta) {
                 for (kk = jj; kk < count - 1; kk++)
                     array[kk] = array[kk + 1];
                 count--;

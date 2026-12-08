@@ -19,6 +19,7 @@
 
 #include "hash.h"
 #include "datlib.h"
+#include "memlib.h"
 #include "parser.h"
 #include "plugin.h"
 #include "strlib.h"

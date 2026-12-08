@@ -19,6 +19,7 @@
 
 #include "gfx3.h"
 #include "datlib.h"
+#include "memlib.h"
 #include "parser.h"
 #include "strlib.h"
 

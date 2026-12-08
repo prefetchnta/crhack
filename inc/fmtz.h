@@ -20,9 +20,11 @@
 #ifndef __CR_FMTZ_H__
 #define __CR_FMTZ_H__
 
+#include "gfx2.h"
 #include "gfx3.h"
 #include "datlib.h"
 #include "devlib.h"
+#include "memlib.h"
 #include "plugin.h"
 
 /*****************************************************************************/

@@ -19,8 +19,8 @@
 
 #include "fmtz.h"
 #include "safe.h"
-#include "d3dfmt.h"
 #include "pixels.h"
+#include "../d3dfmt.h"
 
 /* DDS 成员标志 */
 #define DDSD_CAPS           0x1UL       /* 必需 */

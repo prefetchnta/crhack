@@ -20,6 +20,7 @@
 #ifndef __CR_PHYLIB_H__
 #define __CR_PHYLIB_H__
 
+#include "gfx2.h"
 #include "gfx3.h"
 #include "datlib.h"
 
@@ -806,8 +807,8 @@ CR_API uint_t   factorial (uint_t n);
 CR_API uint_t   permutation (uint_t m, uint_t n);
 CR_API uint_t   combination (uint_t m, uint_t n);
 CR_API uint_t   make_setI (sint_t *array, uint_t count);
-CR_API uint_t   make_setF (fpxx_t *array, uint_t count);
-
+CR_API uint_t   make_setF (fpxx_t *array, uint_t count,
+                           fpxx_t delta CR_DEFAULT(CR_ABITX));
 /* 概率统计 */
 CR_API fpxx_t   statistics (const fpxx_t *data, uint_t count,
                             fpxx_t *sd2, fpxx_t *sd);
@@ -818,7 +819,8 @@ CR_API fpxx_t   sim_pearson (const fpxx_t *x, const fpxx_t *y, uint_t num);
 CR_API fpxx_t   sim_euclidean (const fpxx_t *x, const fpxx_t *y, uint_t num);
 CR_API fpxx_t   sim_cosine (const fpxx_t *x, const fpxx_t *y, uint_t num);
 CR_API fpxx_t   sim_jaccard (const fpxx_t *x, uint_t nx,
-                             const fpxx_t *y, uint_t ny);
+                             const fpxx_t *y, uint_t ny,
+                             fpxx_t dlt CR_DEFAULT(CR_ABITX));
 /* 距离计算 */
 CR_API fpxx_t   distance_manhattan (const fpxx_t *x, const fpxx_t *y,
                                     uint_t count);
@@ -834,14 +836,26 @@ CR_API uint_t   distance_hamming_cha (const ansi_t *x, const ansi_t *y,
                                       uint_t count);
 CR_API uint_t   distance_hamming_bit (const byte_t *x, const byte_t *y,
                                       uint_t count);
+CR_API uint_t   distance_popcount (const byte_t *x, const byte_t *y,
+                                   uint_t count);
 CR_API fpxx_t   distance_jaccard (const fpxx_t *x, uint_t nx,
-                                  const fpxx_t *y, uint_t ny);
+                                  const fpxx_t *y, uint_t ny,
+                                  fpxx_t dlt CR_DEFAULT(CR_ABITX));
 CR_API fpxx_t   distance_mahalanobis_arr (const fpxx_t *x, uint_t nx,
                                           fpxx_t ey, fpxx_t sdy);
 CR_API fpxx_t   distance_mahalanobis_lst (const fpxx_t *x, uint_t nx,
                                           const fpxx_t *y, uint_t ny);
+CR_API void_t   distance_mahalanobis_prep (fpxx_t *resid,
+                                    const fpxx_t *meas, const fpxx_t *base,
+                                        uint_t times, uint_t count);
+CR_API fpxx_t*  distance_mahalanobis_calib (const fpxx_t *resid,
+                                        uint_t times, uint_t count,
+                                        fpxx_t delta CR_DEFAULT(CR_ABITX),
+                                        fpxx_t *mean CR_DEFAULT(NULL),
+                                        fpxx_t *covm CR_DEFAULT(NULL));
 CR_API fpxx_t   distance_mahalanobis_xy2 (const fpxx_t *x, const fpxx_t *y,
-                                          uint_t count);
+                                          uint_t count, const fpxx_t *chol,
+                                          fpxx_t *dists CR_DEFAULT(NULL));
 CR_API fpxx_t   distance_dtw (const fpxx_t *x, uint_t nx, const fpxx_t *y,
                               uint_t ny, uint_t **path CR_DEFAULT(NULL),
                               uint_t *count CR_DEFAULT(NULL));
@@ -849,7 +863,7 @@ CR_API fpxx_t   distance_dtw (const fpxx_t *x, uint_t nx, const fpxx_t *y,
 typedef struct
 {
         fpxx_t  S, M;
-        fpxx_t  V1, V2;
+        fpxx_t  V1, V2, mul;
         sint_t  phase;
 
 } sGAUSS_RND;
@@ -920,13 +934,16 @@ CR_API sMATRIX2*    matrix2_dot3 (sMATRIX2 *dm, const sMATRIX2 *m1,
                                   const sMATRIX2 *m2);
 CR_API sMATRIX2*    matrix2_vmul (sMATRIX2 *dm, const sMATRIX2 *m1,
                                   const sMATRIX2 *m2);
-CR_API sMATRIX2*    matrix2_det (fpxx_t *v, const sMATRIX2 *m);
+CR_API sMATRIX2*    matrix2_det (fpxx_t *v, const sMATRIX2 *m,
+                                 fpxx_t dlt CR_DEFAULT(CR_ABITX));
 CR_API bool_t       matrix2_equ (const sMATRIX2 *m1, const sMATRIX2 *m2,
                                  fpxx_t dlt CR_DEFAULT(CR_ABITX));
-CR_API sMATRIX2*    matrix2_inv (sMATRIX2 *dm, const sMATRIX2 *sm);
+CR_API sMATRIX2*    matrix2_inv (sMATRIX2 *dm, const sMATRIX2 *sm,
+                                 fpxx_t dlt CR_DEFAULT(CR_ABITX));
 CR_API fpxx_t       matrix2_norm_l1 (const sMATRIX2 *m);
 CR_API fpxx_t       matrix2_norm_lf (const sMATRIX2 *m);
 CR_API fpxx_t       matrix2_norm_lm (const sMATRIX2 *m);
+CR_API fpxx_t       matrix2_tolerance (fpxx_t rel, const sMATRIX2 *mat);
 
 /*****************************************************************************/
 /*                                   变换                                    */

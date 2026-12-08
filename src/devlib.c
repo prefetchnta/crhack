@@ -20,6 +20,7 @@
 #include "hash.h"
 #include "datlib.h"
 #include "devlib.h"
+#include "memlib.h"
 #include "strlib.h"
 
 /* 块设备管理器内部结构 */

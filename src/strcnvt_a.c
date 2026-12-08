@@ -19,6 +19,7 @@
 
 #define _CR_BUILD_ANSI_
 #include "datlib.h"
+#include "memlib.h"
 #include "strlib.h"
 
 /* 字符转换用查表 */

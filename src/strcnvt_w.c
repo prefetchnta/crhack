@@ -19,6 +19,7 @@
 
 #define _CR_BUILD_WIDE_
 #include "datlib.h"
+#include "memlib.h"
 #include "strlib.h"
 
 /* 不支持宽字符串 */

@@ -19,6 +19,7 @@
 
 #include "safe.h"
 #include "datlib.h"
+#include "memlib.h"
 
 /*
 ---------------------------------------

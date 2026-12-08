@@ -17,6 +17,7 @@
 /*  =======================================================================  */
 /*****************************************************************************/
 
+#include "memlib.h"
 #include "phylib.h"
 
 #ifndef _CR_NO_STDC_
@@ -445,7 +446,7 @@ radar_fmcw_power_sum (
 
 /* 代码简化 */
 #define FPXX_GET(_idx) \
-    *(fpxx_t*)(&vals[(_idx) * step])
+    *(const fpxx_t*)(&vals[(_idx) * step])
 /*
 ---------------------------------------
     雷达 FMCW 计算尖峰能量 (内部)
@@ -464,48 +465,48 @@ radar_fmcw_tango_sum_int (
     sint_t  idx, fnd;
     fpxx_t  prev, next;
 
-    // 只需计算单边的能量
+    /* 只需计算单边的能量 */
     sums[0] = 0;
     if (tango[0] & 0x80)
     {
-        // 向一边查找拐点
+        /* 向一边查找拐点 */
         prev = FPXX_GET(0);
-        sums[0] = prev;
+        sums[0] = prev * prev;
         for (fnd = 1; fnd < length; fnd++) {
             next = FPXX_GET(fnd);
-            if (next >= prev)
+            if (next > prev)
                 break;
+            sums[0] += next * next * 2;     /* 镜像 */
             prev = next;
-            sums[0] += prev * 2;    /* 镜像 */
         }
     }
 
-    // 需要计算两边的能量
+    /* 需要计算两边的能量 */
     for (idx = 1; idx < length; idx++)
     {
-        // 定位到尖峰
+        /* 定位到尖峰 */
         sums[idx] = 0;
         mask = (byte_t)(1 << (7 - idx % 8));
         if (!(tango[idx / 8] & mask))
             continue;
 
-        // 向两边查找拐点
+        /* 向两边查找拐点 */
         prev = FPXX_GET(idx);
-        sums[idx] = prev;
+        sums[idx] = prev * prev;
         for (fnd = idx + 1; fnd < length; fnd++) {
             next = FPXX_GET(fnd);
-            if (next >= prev)
+            if (next > prev)
                 break;
+            sums[idx] += next * next;
             prev = next;
-            sums[idx] += prev;
         }
         prev = FPXX_GET(idx);
         for (fnd = idx - 1; fnd >= 0; fnd--) {
             next = FPXX_GET(fnd);
-            if (next >= prev)
+            if (next > prev)
                 break;
+            sums[idx] += next * next;
             prev = next;
-            sums[idx] += prev;
         }
     }
 }
