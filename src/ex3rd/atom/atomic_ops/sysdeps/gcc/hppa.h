@@ -24,13 +24,23 @@
 # error This file should not be included directly.
 #endif
 
+#if AO_GNUC_PREREQ(4, 8) && !defined(AO_DISABLE_GCC_ATOMICS)
+# include "generic.h"
+
+#else /* AO_DISABLE_GCC_ATOMICS */
+
 #include "../all_atomic_load_store.h"
 
-/* Some architecture set descriptions include special "ordered" memory  */
-/* operations.  As far as we can tell, no existing processors actually  */
-/* require those.  Nor does it appear likely that future processors     */
-/* will.                                                                */
-#include "../ordered.h"
+/* PA-RISC multiprocessors (at least PA7xxx and later) may reorder      */
+/* memory references, so ordered operations require a real hardware     */
+/* barrier.  The sync (synchronize caches) instruction provides full    */
+/* (sequentially consistent) memory barrier semantics.                  */
+AO_INLINE void
+AO_nop_full(void)
+{
+  __asm__ __volatile__("sync" : : : "memory");
+}
+#define AO_HAVE_nop_full
 
 /* GCC will not guarantee the alignment we need, use four lock words    */
 /* and select the correctly aligned datum. See the glibc 2.3.2          */
@@ -55,7 +65,7 @@ typedef enum {AO_PA_TS_set = 0, AO_PA_TS_clear = 1} AO_PA_TS_val;
 /* semaphore must be 16-byte aligned.                                   */
 #define AO_ldcw(a, ret) \
   __asm__ __volatile__("ldcw 0(%2), %0" \
-                       : "=r" (ret), "=m" (*(a)) : "r" (a))
+                       : "=r" (ret), "=m" (*(a)) : "r" (a) : "memory")
 
 /* Because malloc only guarantees 8-byte alignment for malloc'd data,   */
 /* and GCC only guarantees 8-byte alignment for stack locals, we can't  */
@@ -78,6 +88,8 @@ AO_test_and_set_full(volatile AO_TS_t * addr)
   volatile unsigned *a = AO_ldcw_align(addr);
 
   AO_ldcw(a, ret);
+  /* Ensure following accesses are not reordered before lock acquisition. */
+  AO_nop_full();
   return (AO_TS_VAL_t)ret;
 }
 #define AO_HAVE_test_and_set_full
@@ -87,7 +99,9 @@ AO_pa_clear(volatile AO_TS_t * addr)
 {
   volatile unsigned *a = AO_ldcw_align(addr);
 
-  AO_compiler_barrier();
+  /* All prior memory accesses should be complete before the lock is    */
+  /* released (observed by another processor).                          */
+  AO_nop_full();
   *a = 1;
 }
 #define AO_CLEAR(addr) AO_pa_clear(addr)
@@ -96,3 +110,5 @@ AO_pa_clear(volatile AO_TS_t * addr)
 #undef AO_PA_LDCW_ALIGNMENT
 #undef AO_ldcw
 #undef AO_ldcw_align
+
+#endif /* AO_DISABLE_GCC_ATOMICS */
